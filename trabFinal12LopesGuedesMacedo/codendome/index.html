@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dragon Rising</title>
+  </head>
+  <body>
+    
+    <!-- MENU PRINCIPAL -->
+    <div id="main-menu">
+      <div class="menu-container">
+        <div class="menu-frame">
+          <h1 class="game-title">Dragon Rising</h1>
+          <p class="game-subtitle">O Santuário Esquecido</p>
+          
+          <div class="menu-buttons">
+            <button class="menu-btn" id="btn-play">
+              <span class="btn-icon">⚔️</span>
+              <span class="btn-text">JOGAR</span>
+            </button>
+            <button class="menu-btn" id="btn-controls">
+              <span class="btn-icon">🎮</span>
+              <span class="btn-text">CONTROLES</span>
+            </button>
+            <button class="menu-btn" id="btn-credits">
+              <span class="btn-icon">📜</span>
+              <span class="btn-text">CRÉDITOS</span>
+            </button>
+          </div>
+          
+          <!-- BOTÃO DE MÚSICA -->
+          <button class="music-toggle" id="btn-music" title="Ligar/Desligar Música">
+            <span class="music-icon" id="music-icon">🔊</span>
+          </button>
+          
+          <div class="loader-section" id="loader-section" style="display: none;">
+            <div class="loader-bar-bg">
+              <div id="loading-bar" class="loader-bar-fill"></div>
+            </div>
+            <p id="loading-text">Carregando...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE CONTROLES -->
+    <div id="controls-screen" style="display: none;">
+      <div class="menu-container">
+        <div class="menu-frame controls-frame">
+          <h2>CONTROLES</h2>
+          <div class="controls-grid">
+            <div class="control-item"><span class="key-display">W A S D</span><span>Movimento</span></div>
+            <div class="control-item"><span class="key-display">MOUSE</span><span>Mirar</span></div>
+            <div class="control-item"><span class="key-display">LMB</span><span>Ataque</span></div>
+            <div class="control-item"><span class="key-display">RMB</span><span>Bloquear</span></div>
+            <div class="control-item"><span class="key-display">SHIFT</span><span>Esquiva</span></div>
+            <div class="control-item"><span class="key-display">Q</span><span>Corte de Terra</span></div>
+            <div class="control-item"><span class="key-display">E</span><span>Cura</span></div>
+            <div class="control-item"><span class="key-display">R</span><span>Bola de Fogo</span></div>
+            <div class="control-item"><span class="key-display">ESC</span><span>Pausar</span></div>
+          </div>
+          <button class="menu-btn back-btn" id="btn-back-controls">
+            <span class="btn-text">VOLTAR</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE CRÉDITOS -->
+    <div id="credits-screen" style="display: none;">
+      <div class="menu-container">
+        <div class="menu-frame credits-frame">
+          <h2>CRÉDITOS</h2>
+          <div class="credits-content">
+            <p><strong>Desenvolvimento:</strong><br>Lopes, Guedes & Macedo</p>
+            <p><strong>Assets:</strong><br>KayKit, Kenney, Franuka UI Pack</p>
+            <p><strong>Engine:</strong><br>Three.js</p>
+            <p class="credits-note">Trabalho Final - Desenvolvimento de Jogos 2025</p>
+          </div>
+          <button class="menu-btn back-btn" id="btn-back-credits">
+            <span class="btn-text">VOLTAR</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TELA DE HISTÓRIA (Transição) -->
+    <div id="story-screen" style="display: none;">
+      <div class="story-container">
+        <div class="story-text">
+          <p id="story-line"></p>
+        </div>
+        <p class="skip-hint">Pressione ESPAÇO para pular</p>
+      </div>
+    </div>
+
+    <!-- MENU DE PAUSA -->
+    <div id="pause-menu" style="display: none;">
+      <div class="menu-container">
+        <div class="menu-frame pause-frame">
+          <h2 class="pause-title">⏸️ PAUSADO</h2>
+          
+          <div class="pause-buttons">
+            <button class="menu-btn" id="btn-resume">
+              <span class="btn-icon">▶️</span>
+              <span class="btn-text">CONTINUAR</span>
+            </button>
+            <button class="menu-btn" id="btn-pause-controls">
+              <span class="btn-icon">🎮</span>
+              <span class="btn-text">CONTROLES</span>
+            </button>
+            <button class="menu-btn" id="btn-quit">
+              <span class="btn-icon">🚪</span>
+              <span class="btn-text">SAIR</span>
+            </button>
+          </div>
+          
+          <!-- Botão de música na pausa -->
+          <button class="music-toggle" id="btn-music-pause" title="Ligar/Desligar Música">
+            <span class="music-icon" id="music-icon-pause">🔊</span>
+          </button>
+          
+          <p class="pause-hint">Pressione ESC para continuar</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- UI DO JOGO -->
+    <div id="ui-container" style="display: none;">
+      <!-- Botão de música no jogo (canto superior direito) -->
+      <div id="game-music-btn">
+        <button class="music-toggle-game" id="btn-music-game" title="Ligar/Desligar Música">
+          <span class="music-icon" id="music-icon-game">🔊</span>
+        </button>
+      </div>
+
+      <!-- Barras de Status (Topo Esquerdo) -->
+      <div id="status-panel">
+        <div class="stat-bar hp-bar">
+          <div class="bar-icon">❤️</div>
+          <div class="bar-track">
+            <div id="hp-bar" class="bar-fill"></div>
+          </div>
+          <span class="bar-label">HP</span>
+        </div>
+        <div class="stat-bar mp-bar">
+          <div class="bar-icon">💧</div>
+          <div class="bar-track">
+            <div id="mp-bar" class="bar-fill"></div>
+          </div>
+          <span class="bar-label">MP</span>
+        </div>
+      </div>
+
+      <!-- Skills (Centro Inferior) -->
+      <div id="skills-panel">
+        <div class="skill-slot" id="skill-atk">
+          <div class="skill-icon atk-icon">⚔️</div>
+          <span class="skill-key">LMB</span>
+          <span class="skill-name">Ataque</span>
+        </div>
+        <div class="skill-slot" id="skill-1">
+          <div class="skill-icon earth-icon">🌍</div>
+          <div class="cooldown-overlay"></div>
+          <span class="skill-key">Q</span>
+          <span class="skill-name">Corte</span>
+        </div>
+        <div class="skill-slot" id="skill-2">
+          <div class="skill-icon heal-icon">💚</div>
+          <div class="cooldown-overlay"></div>
+          <span class="skill-key">E</span>
+          <span class="skill-name">Cura</span>
+        </div>
+        <div class="skill-slot" id="skill-3">
+          <div class="skill-icon fire-icon">🔥</div>
+          <div class="cooldown-overlay"></div>
+          <span class="skill-key">R</span>
+          <span class="skill-name">Fogo</span>
+        </div>
+        <div class="skill-slot" id="skill-dodge">
+          <div class="skill-icon dodge-icon">💨</div>
+          <span class="skill-key">SHIFT</span>
+          <span class="skill-name">Esquiva</span>
+        </div>
+      </div>
+    </div>
+
+    <canvas class="webgl"></canvas>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
