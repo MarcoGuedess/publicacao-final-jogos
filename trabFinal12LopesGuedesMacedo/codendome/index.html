@@ -96,6 +96,56 @@
       </div>
     </div>
 
+    <!-- MENU DE MORTE -->
+    <div id="death-menu" style="display: none;">
+      <div class="menu-container">
+        <div class="menu-frame death-frame">
+          <h2 class="death-title">💀 VOCÊ MORREU 💀</h2>
+          <p class="death-subtitle">A escuridão consumiu sua alma...</p>
+          
+          <div class="death-buttons">
+            <button class="menu-btn" id="btn-retry">
+              <span class="btn-icon">🔄</span>
+              <span class="btn-text">TENTAR NOVAMENTE</span>
+            </button>
+            <button class="menu-btn" id="btn-death-quit">
+              <span class="btn-icon">🚪</span>
+              <span class="btn-text">MENU PRINCIPAL</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MENSAGEM DE BOSS -->
+    <div id="boss-message" style="display: none;">
+      <div class="boss-message-content">
+        <h2 class="boss-message-title">⚠️ CUIDADO! ⚠️</h2>
+        <p class="boss-message-text">SARUMAN, O ESQUELETO GIGANTE</p>
+        <p class="boss-message-hint">Aguarda você na escuridão...</p>
+        <p class="boss-message-tip">💡 Dica: Ataque pelas costas para causar dano dobrado!</p>
+      </div>
+    </div>
+
+    <!-- MENSAGEM DE VITÓRIA -->
+    <div id="victory-message" style="display: none;">
+      <div class="victory-message-content">
+        <h2 class="victory-message-title">🏆 VITÓRIA! 🏆</h2>
+        <p class="victory-message-text">SARUMAN FOI DERROTADO!</p>
+        <p class="victory-message-subtitle">A masmorra foi libertada da escuridão!</p>
+        <div class="victory-buttons">
+          <button class="menu-btn" id="btn-continue-playing">
+            <span class="btn-icon">⚔️</span>
+            <span class="btn-text">CONTINUAR EXPLORANDO</span>
+          </button>
+          <button class="menu-btn" id="btn-victory-menu">
+            <span class="btn-icon">🏠</span>
+            <span class="btn-text">MENU PRINCIPAL</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- MENU DE PAUSA -->
     <div id="pause-menu" style="display: none;">
       <div class="menu-container">
@@ -134,6 +184,17 @@
         <button class="music-toggle-game" id="btn-music-game" title="Ligar/Desligar Música">
           <span class="music-icon" id="music-icon-game">🔊</span>
         </button>
+      </div>
+
+      <!-- BARRA DE HP DO BOSS -->
+      <div id="boss-hp-container" style="display: none;">
+        <div class="boss-hp-frame">
+          <p class="boss-name">💀 SARUMAN, O ESQUELETO GIGANTE 💀</p>
+          <div class="boss-hp-bar-bg">
+            <div id="boss-hp-bar" class="boss-hp-bar-fill"></div>
+          </div>
+          <p class="boss-hp-text"><span id="boss-hp-current">150</span> / <span id="boss-hp-max">150</span></p>
+        </div>
       </div>
 
       <!-- Barras de Status (Topo Esquerdo) -->

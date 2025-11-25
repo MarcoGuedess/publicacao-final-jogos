@@ -1,4 +1,5 @@
 import './style.css';
+import * as THREE from 'three';
 import Game from './Game.js';
 import AudioManager from './Systems/AudioManager.js';
 
@@ -12,6 +13,9 @@ class MenuSystem {
         this.pauseMenu = document.getElementById('pause-menu');
         this.uiContainer = document.getElementById('ui-container');
         this.loaderSection = document.getElementById('loader-section');
+        this.deathMenu = document.getElementById('death-menu');
+        this.bossMessage = document.getElementById('boss-message');
+        this.victoryMessage = document.getElementById('victory-message');
         
         this.game = null;
         this.isLoading = false;
@@ -35,6 +39,8 @@ class MenuSystem {
         this.setupEventListeners();
         this.setupMusicButton();
         this.setupPauseMenu();
+        this.setupDeathMenu();
+        this.setupVictoryMenu();
         
         // Música começa após primeira interação
         this.musicStarted = false;
@@ -200,6 +206,8 @@ class MenuSystem {
         // Esconde tudo
         this.pauseMenu.style.display = 'none';
         this.uiContainer.style.display = 'none';
+        if (this.deathMenu) this.deathMenu.style.display = 'none';
+        if (this.victoryMessage) this.victoryMessage.style.display = 'none';
         
         // Mostra menu principal
         this.mainMenu.style.display = 'flex';
@@ -218,8 +226,114 @@ class MenuSystem {
         this.gameStarted = false;
         this.isLoading = false;
         
+        // LIMPA checkpoint para começar do início
+        localStorage.removeItem('respawnAtBoss');
+        localStorage.removeItem('bossCheckpointX');
+        localStorage.removeItem('bossCheckpointY');
+        localStorage.removeItem('bossCheckpointZ');
+        localStorage.removeItem('skipStory');
+        
         // Recarrega para limpar tudo
         location.reload();
+    }
+    
+    // === MENU DE MORTE ===
+    setupDeathMenu() {
+        const btnRetry = document.getElementById('btn-retry');
+        const btnDeathQuit = document.getElementById('btn-death-quit');
+        
+        if (btnRetry) {
+            btnRetry.addEventListener('click', () => {
+                this.retryFromCheckpoint();
+            });
+        }
+        
+        if (btnDeathQuit) {
+            btnDeathQuit.addEventListener('click', () => {
+                this.quitToMainMenu();
+            });
+        }
+    }
+    
+    // Retry - vai direto para o jogo sem recarregar a página
+    retryFromCheckpoint() {
+        // Esconde menu de morte
+        if (this.deathMenu) {
+            this.deathMenu.style.display = 'none';
+        }
+        
+        // Marca para pular a história
+        localStorage.setItem('skipStory', 'true');
+        
+        // Se morreu na sala do boss, salva flag no localStorage
+        if (this.game && this.game.hasEnteredBossRoom && this.game.bossRoomCheckpoint) {
+            localStorage.setItem('respawnAtBoss', 'true');
+            localStorage.setItem('bossCheckpointX', this.game.bossRoomCheckpoint.x);
+            localStorage.setItem('bossCheckpointY', this.game.bossRoomCheckpoint.y);
+            localStorage.setItem('bossCheckpointZ', this.game.bossRoomCheckpoint.z);
+        }
+        
+        // Recarrega o jogo
+        location.reload();
+    }
+    
+    showDeathMenu() {
+        if (this.deathMenu) {
+            this.deathMenu.style.display = 'flex';
+            this.uiContainer.style.display = 'none';
+            
+            // Esconde barra de HP do boss
+            const bossHpContainer = document.getElementById('boss-hp-container');
+            if (bossHpContainer) bossHpContainer.style.display = 'none';
+            
+            // Toca música triste/de morte
+            if (this.audioManager) {
+                this.audioManager.stopMusic();
+            }
+        }
+    }
+    
+    // === MENSAGEM DO BOSS ===
+    showBossMessage() {
+        if (this.bossMessage) {
+            this.bossMessage.style.display = 'flex';
+            
+            // Esconde após 4 segundos
+            setTimeout(() => {
+                if (this.bossMessage) {
+                    this.bossMessage.style.display = 'none';
+                }
+            }, 4000);
+        }
+    }
+    
+    // === MENSAGEM DE VITÓRIA ===
+    setupVictoryMenu() {
+        const btnContinue = document.getElementById('btn-continue-playing');
+        const btnVictoryMenu = document.getElementById('btn-victory-menu');
+        
+        if (btnContinue) {
+            btnContinue.addEventListener('click', () => {
+                if (this.victoryMessage) {
+                    this.victoryMessage.style.display = 'none';
+                    this.uiContainer.style.display = 'block';
+                }
+            });
+        }
+        
+        if (btnVictoryMenu) {
+            btnVictoryMenu.addEventListener('click', () => {
+                this.quitToMainMenu();
+            });
+        }
+    }
+    
+    showVictoryMessage() {
+        if (this.victoryMessage) {
+            this.victoryMessage.style.display = 'flex';
+            
+            // Pode continuar jogando depois
+        }
     }
     
     setupEventListeners() {
@@ -267,6 +381,10 @@ class MenuSystem {
         if (this.isLoading) return;
         this.isLoading = true;
         
+        // Verifica se deve pular a história (retry)
+        this.shouldSkipStory = localStorage.getItem('skipStory') === 'true';
+        localStorage.removeItem('skipStory');
+        
         document.querySelector('.menu-buttons').style.display = 'none';
         const musicBtn = document.getElementById('btn-music');
         if (musicBtn) musicBtn.style.display = 'none';
@@ -294,8 +412,67 @@ class MenuSystem {
     onLoadComplete() {
         document.getElementById('loading-text').textContent = 'Pronto!';
         setTimeout(() => {
-            this.startStory();
+            // Se for retry, pula a história e vai direto pro jogo
+            if (this.shouldSkipStory) {
+                this.skipToGame();
+            } else {
+                this.startStory();
+            }
         }, 500);
+    }
+    
+    // Pula direto para o jogo (usado no retry)
+    skipToGame() {
+        this.mainMenu.style.display = 'none';
+        this.loaderSection.style.display = 'none';
+        this.storyScreen.style.display = 'none';
+        this.uiContainer.style.display = 'block';
+        this.gameStarted = true;
+        
+        if (this.game) {
+            this.game.createWorld();
+            
+            // Verifica se deve spawnar na sala do boss (retry)
+            const respawnAtBoss = localStorage.getItem('respawnAtBoss');
+            if (respawnAtBoss === 'true') {
+                const x = parseFloat(localStorage.getItem('bossCheckpointX'));
+                const y = parseFloat(localStorage.getItem('bossCheckpointY'));
+                const z = parseFloat(localStorage.getItem('bossCheckpointZ'));
+                
+                if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                    // Teleporta para a sala do boss
+                    this.game.kaelen.model.position.set(x, y, z);
+                    this.game.hasEnteredBossRoom = true;
+                    this.game.bossRoomCheckpoint = new THREE.Vector3(x, y, z);
+                    
+                    // Mostra barra de HP do boss
+                    this.game.showBossHealthBar(true);
+                    
+                    // Toca música do boss
+                    this.audioManager.playMusic('boss');
+                    
+                    console.log('Respawnado na sala do boss!');
+                }
+                
+                // Limpa o localStorage
+                localStorage.removeItem('respawnAtBoss');
+                localStorage.removeItem('bossCheckpointX');
+                localStorage.removeItem('bossCheckpointY');
+                localStorage.removeItem('bossCheckpointZ');
+            } else {
+                // Inicia a música ambiente normalmente
+                this.audioManager.playMusic('ambient');
+            }
+            
+            // Sincroniza o ícone do botão
+            const musicIconGame = document.getElementById('music-icon-game');
+            const btnMusicGame = document.getElementById('btn-music-game');
+            if (musicIconGame && btnMusicGame) {
+                const isMuted = this.audioManager.musicMuted;
+                musicIconGame.textContent = isMuted ? '🔇' : '🔊';
+                btnMusicGame.classList.toggle('muted', isMuted);
+            }
+        }
     }
     
     startStory() {
@@ -369,8 +546,37 @@ class MenuSystem {
             if (this.game) {
                 this.game.createWorld();
                 
-                // Inicia a música ambiente
-                this.audioManager.playMusic('ambient');
+                // Verifica se deve spawnar na sala do boss (retry)
+                const respawnAtBoss = localStorage.getItem('respawnAtBoss');
+                if (respawnAtBoss === 'true') {
+                    const x = parseFloat(localStorage.getItem('bossCheckpointX'));
+                    const y = parseFloat(localStorage.getItem('bossCheckpointY'));
+                    const z = parseFloat(localStorage.getItem('bossCheckpointZ'));
+                    
+                    if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                        // Teleporta para a sala do boss
+                        this.game.kaelen.model.position.set(x, y, z);
+                        this.game.hasEnteredBossRoom = true;
+                        this.game.bossRoomCheckpoint = new THREE.Vector3(x, y, z);
+                        
+                        // Mostra barra de HP do boss
+                        this.game.showBossHealthBar(true);
+                        
+                        // Toca música do boss
+                        this.audioManager.playMusic('boss');
+                        
+                        console.log('Respawnado na sala do boss!');
+                    }
+                    
+                    // Limpa o localStorage
+                    localStorage.removeItem('respawnAtBoss');
+                    localStorage.removeItem('bossCheckpointX');
+                    localStorage.removeItem('bossCheckpointY');
+                    localStorage.removeItem('bossCheckpointZ');
+                } else {
+                    // Inicia a música ambiente normalmente
+                    this.audioManager.playMusic('ambient');
+                }
                 
                 // Sincroniza o ícone do botão
                 const musicIconGame = document.getElementById('music-icon-game');

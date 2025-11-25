@@ -29,6 +29,7 @@ export default class Game {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         this.effectManager = new EffectManager(this.scene);
+        this.effectManager.game = this; // Referência para acessar o boss
         this.audioManager = null;
 
         this.raycaster = new THREE.Raycaster();
@@ -44,6 +45,13 @@ export default class Game {
         this.isInBossRoom = false;
         this.bossRoomCenter = null;
         this.bossRoomRadius = 15;
+        
+        // Sistema de teleporte da porta
+        this.doorPosition = null;
+        this.bossRoomEntrance = null;
+        this.hasEnteredBossRoom = false;
+        this.teleportCooldown = 0;
+        this.bossRoomCheckpoint = null; // Checkpoint para respawn
         
         this.resources.onProgress = (percent) => {
             if (this.menuSystem) {
@@ -88,6 +96,12 @@ export default class Game {
             this.kaelen.model.position.copy(this.mapBuilder.spawnPoint);
         } else {
             this.kaelen.model.position.set(0, 0, 0);
+        }
+
+        // Guarda posição da porta para teleporte
+        if (this.mapBuilder.doorPosition) {
+            this.doorPosition = this.mapBuilder.doorPosition.clone();
+            this.bossRoomEntrance = this.mapBuilder.bossRoomEntrance.clone();
         }
 
         if (this.mapBuilder.enemySpawns) {
@@ -153,6 +167,98 @@ export default class Game {
                 this.audioManager.playMusic('ambient');
             }
         }
+    }
+
+    // Sistema de teleporte pela porta
+    checkDoorTeleport(deltaTime) {
+        if (!this.doorPosition || !this.bossRoomEntrance || !this.kaelen || !this.kaelen.model) return;
+        
+        // Cooldown para evitar teleporte múltiplo
+        if (this.teleportCooldown > 0) {
+            this.teleportCooldown -= deltaTime;
+            return;
+        }
+        
+        const playerPos = this.kaelen.model.position;
+        const distToDoor = playerPos.distanceTo(this.doorPosition);
+        
+        // Se chegou perto da porta
+        if (distToDoor < 3.0 && !this.hasEnteredBossRoom) {
+            this.hasEnteredBossRoom = true;
+            this.teleportCooldown = 2.0;
+            
+            // PAUSA O JOGO durante a mensagem
+            this.setPaused(true);
+            
+            // Congela o boss para não atacar
+            if (this.sarumanBoss) {
+                this.sarumanBoss.isFrozen = true;
+            }
+            
+            // Mostra mensagem do boss
+            if (this.menuSystem) {
+                this.menuSystem.showBossMessage();
+            } else {
+                const bossMsg = document.getElementById('boss-message');
+                if (bossMsg) {
+                    bossMsg.style.display = 'flex';
+                    setTimeout(() => {
+                        bossMsg.style.display = 'none';
+                    }, 4000);
+                }
+            }
+            
+            // Teleporta após a mensagem e DESPAUSA
+            setTimeout(() => {
+                if (this.kaelen && this.kaelen.model) {
+                    this.kaelen.model.position.copy(this.bossRoomEntrance);
+                    
+                    // Efeito de teleporte
+                    if (this.effectManager) {
+                        this.playEffect('vfx_wind', this.bossRoomEntrance.clone(), 2.0);
+                    }
+                    
+                    // Salva checkpoint na sala do boss
+                    this.bossRoomCheckpoint = this.bossRoomEntrance.clone();
+                    
+                    console.log('Teleportado para a sala do boss!');
+                }
+                
+                // DESPAUSA o jogo e libera o boss
+                this.setPaused(false);
+                if (this.sarumanBoss) {
+                    this.sarumanBoss.isFrozen = false;
+                }
+                
+                // Mostra barra de HP do boss
+                this.showBossHealthBar(true);
+                
+            }, 4000);
+        }
+    }
+    
+    // Mostra/esconde barra de HP do boss
+    showBossHealthBar(show) {
+        const bossHpContainer = document.getElementById('boss-hp-container');
+        if (bossHpContainer) {
+            bossHpContainer.style.display = show ? 'block' : 'none';
+        }
+    }
+    
+    // Atualiza barra de HP do boss
+    updateBossHealthBar() {
+        if (!this.sarumanBoss) return;
+        
+        const hpBar = document.getElementById('boss-hp-bar');
+        const hpCurrent = document.getElementById('boss-hp-current');
+        const hpMax = document.getElementById('boss-hp-max');
+        
+        if (hpBar) {
+            const percent = (this.sarumanBoss.currentHealth / this.sarumanBoss.maxHealth) * 100;
+            hpBar.style.width = `${Math.max(0, percent)}%`;
+        }
+        if (hpCurrent) hpCurrent.textContent = Math.max(0, Math.floor(this.sarumanBoss.currentHealth));
+        if (hpMax) hpMax.textContent = this.sarumanBoss.maxHealth;
     }
 
     resize() {
@@ -254,9 +360,13 @@ export default class Game {
                             this.audioManager.playHit();
                         }
                     }
+                    
+                    // Atualiza barra de HP do boss
+                    this.updateBossHealthBar();
                 }
 
                 this.checkBossRoom();
+                this.checkDoorTeleport(deltaTime);
 
                 // Câmera Follow
                 const targetX = this.kaelen.model.position.x;

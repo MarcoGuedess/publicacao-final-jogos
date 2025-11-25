@@ -8,13 +8,19 @@ export default class Saruman {
         this.player = player;
         this.game = null;
 
-        // === STATS DO BOSS SARUMAN ===
-        this.maxHealth = 250;
+        // === STATS DO BOSS SARUMAN (NERFADO) ===
+        this.maxHealth = 150; // Reduzido de 250
         this.currentHealth = this.maxHealth;
-        this.damage = 18;
-        this.speed = 4.0;
-        this.attackRange = 3.5; // Range maior por ser gigante
-        this.detectionRadius = 30.0;
+        this.damage = 10; // Reduzido de 18
+        this.speed = 2.5; // Reduzido de 4.0
+        this.baseSpeed = 2.5; // Velocidade base para restaurar depois
+        this.attackRange = 3.0; // Reduzido de 3.5
+        this.detectionRadius = 12.0; // MUITO REDUZIDO de 25 para 12 - precisa chegar perto para ele ver
+        
+        // Movimento randômico
+        this.randomMoveTimer = 0;
+        this.randomMoveDirection = new THREE.Vector3();
+        this.isRandomMoving = false;
         
         // Estados
         this.isDead = false;
@@ -22,6 +28,12 @@ export default class Saruman {
         this.isInvisible = false;
         this.isTeleporting = false;
         this.isCharging = false; // Nova habilidade: investida
+        this.isFrozen = false; // Congelado durante a mensagem do boss
+        this.isRecovering = false; // Recuperando após teleporte
+        this.isSlowed = false; // NOVO: Lentidão causada por bola de fogo
+        this.isConfused = false; // NOVO: Confusão - vira devagar e erraticamente
+        this.slowTimer = 0; // Timer da lentidão
+        this.confusionTimer = 0; // Timer da confusão
         this.phase = 1;
         
         // Cooldowns
@@ -235,45 +247,63 @@ export default class Saruman {
 
     // === HABILIDADES ESPECIAIS ===
     
-    // TELEPORTE - Aparece atrás do jogador
+    // TELEPORTE - Aparece em posição ALEATÓRIA ao redor do jogador (não mais atrás!)
     teleportBehindPlayer() {
-        if (this.isTeleporting || this.teleportCooldown > 0) return;
+        if (this.isTeleporting || this.teleportCooldown > 0 || this.isRecovering) return;
         
         this.isTeleporting = true;
-        this.teleportCooldown = 10.0;
+        this.teleportCooldown = 30.0; // MUITO AUMENTADO: 30 segundos entre teleportes
         
+        // EFEITO VISUAL: Fica brilhando roxo antes de teleportar
         this.flashEffect(0x8800ff);
+        this.playAnim('idle');
         
+        // Efeito de vento/magia no local atual
         if (this.game) {
             this.game.playEffect('vfx_wind', this.model.position.clone(), 3.0);
+            this.game.playEffect('vfx_hit', this.model.position.clone().add(new THREE.Vector3(0, 2, 0)), 2.0);
         }
         
-        const playerForward = new THREE.Vector3(0, 0, 1)
-            .applyQuaternion(this.player.model.quaternion);
+        // POSIÇÃO ALEATÓRIA ao redor do jogador (não mais atrás!)
+        const randomAngle = Math.random() * Math.PI * 2; // Ângulo aleatório 0-360 graus
+        const distance = 4 + Math.random() * 2; // Distância 4-6 unidades
         
-        const behindPlayer = this.player.model.position.clone()
-            .sub(playerForward.multiplyScalar(3.5));
-        behindPlayer.y = this.model.position.y;
+        const teleportPos = this.player.model.position.clone();
+        teleportPos.x += Math.cos(randomAngle) * distance;
+        teleportPos.z += Math.sin(randomAngle) * distance;
+        teleportPos.y = this.model.position.y;
         
+        // Desaparece gradualmente
         this.setOpacity(0);
         
+        // Teleporta após 1 segundo (dando tempo para o jogador reagir)
         setTimeout(() => {
-            this.model.position.copy(behindPlayer);
+            this.model.position.copy(teleportPos);
             this.model.lookAt(this.player.model.position.x, this.model.position.y, this.player.model.position.z);
             
+            // Reaparece com efeito
             this.setOpacity(1);
             this.flashEffect(0x8800ff);
             
+            // Efeito no local de chegada
             if (this.game) {
                 this.game.playEffect('vfx_wind', this.model.position.clone(), 3.0);
+                this.game.playEffect('vfx_slash', this.model.position.clone(), 2.0);
             }
             
-            setTimeout(() => {
-                this.isTeleporting = false;
-                this.performAttack();
-            }, 300);
+            // FICA PARADO POR 5 SEGUNDOS (recovery time) - MUITO VULNERÁVEL
+            this.isRecovering = true;
+            this.isTeleporting = false;
+            this.playAnim('idle');
             
-        }, 400);
+            console.log('Saruman teleportou! Ficando parado por 5 segundos...');
+            
+            setTimeout(() => {
+                this.isRecovering = false;
+                console.log('Saruman pode agir novamente!');
+            }, 5000); // 5 segundos parado - janela grande para atacar
+            
+        }, 1000); // Tempo para teleportar aumentado para 1 segundo
     }
     
     // GROUND SLAM - Ataque em área
@@ -472,11 +502,11 @@ export default class Saruman {
     
     // ATAQUE NORMAL
     performAttack() {
-        if (this.isAttacking || this.attackCooldown > 0 || this.isTeleporting || this.isCharging) return;
+        if (this.isAttacking || this.attackCooldown > 0 || this.isTeleporting || this.isCharging || this.isRecovering) return;
         
         this.isAttacking = true;
         this.playAnim('attack', true);
-        this.attackCooldown = 1.2;
+        this.attackCooldown = 2.5; // Aumentado de 1.2 para 2.5 (mais lento)
         
         if (this.game && this.game.audioManager) {
             this.game.audioManager.playSwing();
@@ -499,7 +529,7 @@ export default class Saruman {
                 }
             }
             this.isAttacking = false;
-        }, 400);
+        }, 600); // Aumentado de 400 para 600 (animação mais lenta)
     }
     
     // === UTILIDADES ===
@@ -558,6 +588,12 @@ export default class Saruman {
         if (this.mixer) this.mixer.update(deltaTime);
         if (this.isDead || !this.model) return;
         
+        // Se estiver congelado (durante mensagem do boss), não faz nada
+        if (this.isFrozen) {
+            this.playAnim('idle');
+            return;
+        }
+        
         // Cooldowns
         if (this.attackCooldown > 0) this.attackCooldown -= deltaTime;
         if (this.teleportCooldown > 0) this.teleportCooldown -= deltaTime;
@@ -565,11 +601,20 @@ export default class Saruman {
         if (this.chargeCooldown > 0) this.chargeCooldown -= deltaTime;
         if (this.slamCooldown > 0) this.slamCooldown -= deltaTime;
         
+        // NOVO: Atualiza debuffs (lentidão e confusão)
+        this.updateDebuffs(deltaTime);
+        
         this.updatePhase();
         
         // Habilidades especiais ativas
         if (this.isInvisible) {
             this.updateInvisibleRun(deltaTime);
+            return;
+        }
+        
+        // Se estiver recuperando do teleporte (parado por 3 segundos)
+        if (this.isRecovering) {
+            this.playAnim('idle');
             return;
         }
         
@@ -601,7 +646,8 @@ export default class Saruman {
             return;
         }
         
-        if (this.phase >= 2 && this.teleportCooldown <= 0 && distToPlayer > 6 && Math.random() < 0.015) {
+        // TELEPORTE MUITO RARO - só quando está MUITO longe e com chance baixíssima
+        if (this.phase >= 2 && this.teleportCooldown <= 0 && distToPlayer > 12 && Math.random() < 0.005) {
             this.teleportBehindPlayer();
             return;
         }
@@ -611,13 +657,70 @@ export default class Saruman {
             return;
         }
         
-        // Movimento normal
+        // === MOVIMENTO RANDÔMICO - Boss se move de forma errática ===
+        this.randomMoveTimer -= deltaTime;
+        
+        // A cada 1.5-3 segundos, muda direção aleatoriamente
+        if (this.randomMoveTimer <= 0) {
+            this.randomMoveTimer = 1.5 + Math.random() * 1.5;
+            this.isRandomMoving = Math.random() < 0.4; // 40% de chance de movimento randômico
+            
+            if (this.isRandomMoving) {
+                // Direção aleatória com tendência ao jogador
+                const toPlayer = new THREE.Vector3()
+                    .subVectors(this.player.model.position, this.model.position)
+                    .normalize();
+                
+                // Adiciona variação aleatória
+                const randomAngle = (Math.random() - 0.5) * Math.PI; // -90 a +90 graus
+                this.randomMoveDirection.copy(toPlayer);
+                this.randomMoveDirection.applyAxisAngle(new THREE.Vector3(0, 1, 0), randomAngle);
+                this.randomMoveDirection.y = 0;
+                this.randomMoveDirection.normalize();
+            }
+        }
+        
+        // Movimento normal com comportamento errático
         if (distToPlayer > this.attackRange && !this.isAttacking) {
-            this.model.lookAt(this.player.model.position.x, this.model.position.y, this.player.model.position.z);
+            let moveDir;
             
-            const moveDir = new THREE.Vector3(0, 0, 1).applyQuaternion(this.model.quaternion);
+            if (this.isRandomMoving && this.randomMoveDirection.lengthSq() > 0) {
+                // Movimento errático/randômico
+                moveDir = this.randomMoveDirection.clone();
+                this.model.lookAt(
+                    this.model.position.x + moveDir.x * 5,
+                    this.model.position.y,
+                    this.model.position.z + moveDir.z * 5
+                );
+            } else {
+                // Movimento direto ao jogador
+                // Se estiver confuso, vira MUITO devagar e com erro
+                if (this.isConfused) {
+                    // Rotação MUITO lenta quando confuso
+                    const targetPos = this.player.model.position.clone();
+                    // Adiciona erro aleatório na direção
+                    targetPos.x += (Math.random() - 0.5) * 8;
+                    targetPos.z += (Math.random() - 0.5) * 8;
+                    
+                    const targetDir = new THREE.Vector3()
+                        .subVectors(targetPos, this.model.position)
+                        .normalize();
+                    const currentDir = new THREE.Vector3(0, 0, 1).applyQuaternion(this.model.quaternion);
+                    
+                    // Interpola MUITO devagar (confuso = lento para virar)
+                    currentDir.lerp(targetDir, deltaTime * 0.5);
+                    currentDir.y = 0;
+                    currentDir.normalize();
+                    
+                    const lookTarget = this.model.position.clone().add(currentDir.multiplyScalar(5));
+                    this.model.lookAt(lookTarget.x, this.model.position.y, lookTarget.z);
+                } else {
+                    this.model.lookAt(this.player.model.position.x, this.model.position.y, this.player.model.position.z);
+                }
+                moveDir = new THREE.Vector3(0, 0, 1).applyQuaternion(this.model.quaternion);
+            }
+            
             const movement = moveDir.multiplyScalar(this.speed * deltaTime);
-            
             const nextPos = this.model.position.clone().add(movement);
             
             // Colisão
@@ -631,6 +734,9 @@ export default class Saruman {
                     );
                     if (bossBox.intersectsBox(wallBox)) {
                         canMove = false;
+                        // Se colidir, muda direção aleatória
+                        this.isRandomMoving = true;
+                        this.randomMoveTimer = 0.5;
                         break;
                     }
                 }
@@ -642,7 +748,18 @@ export default class Saruman {
             
             this.playAnim('run');
         } else if (distToPlayer <= this.attackRange) {
-            this.model.lookAt(this.player.model.position.x, this.model.position.y, this.player.model.position.z);
+            // Se estiver confuso, NÃO olha direto para o jogador ao atacar
+            if (!this.isConfused) {
+                this.model.lookAt(this.player.model.position.x, this.model.position.y, this.player.model.position.z);
+            }
+            this.isRandomMoving = false; // Para de ser randômico quando está atacando
+            
+            // Se estiver lento, chance de não atacar
+            if (this.isSlowed && Math.random() < 0.5) {
+                this.playAnim('idle');
+                return; // 50% de chance de falhar o ataque quando lento
+            }
+            
             this.performAttack();
             if (!this.isAttacking) {
                 this.playAnim('idle');
@@ -659,7 +776,7 @@ export default class Saruman {
             this.phase = 3;
             this.flashEffect(0xff0000);
             console.log('=== SARUMAN ENTROU NA FASE 3! CUIDADO! ===');
-            this.speed = 5.5;
+            this.speed = 3.5; // Nerfado de 5.5
             this.attackCooldown = 0;
             
             // Efeito visual de rage
@@ -668,7 +785,7 @@ export default class Saruman {
             this.phase = 2;
             this.flashEffect(0xff4400);
             console.log('=== SARUMAN ENTROU NA FASE 2! ===');
-            this.speed = 4.5;
+            this.speed = 3.0; // Nerfado de 4.5
         }
     }
     
@@ -679,8 +796,8 @@ export default class Saruman {
         const toEnemy = this.model.position.clone().sub(attackData.position).normalize();
         const angle = attackData.direction.dot(toEnemy);
         
-        // Hitbox maior por ser gigante
-        if (dist <= attackData.range + 1.5 && angle > 0.2) {
+        // Hitbox MUITO maior por ser gigante (aumentado de 1.5 para 2.5)
+        if (dist <= attackData.range + 2.5 && angle > 0.1) {
             let dmg = this.isInvisible ? 1 : 2;
             
             // Backstab
@@ -706,6 +823,52 @@ export default class Saruman {
         }
     }
     
+    // NOVO: Aplica lentidão e confusão (chamado quando atingido por bola de fogo)
+    applyFireballDebuff() {
+        if (this.isDead) return;
+        
+        // Aplica lentidão por 4 segundos
+        this.isSlowed = true;
+        this.slowTimer = 4.0;
+        this.speed = this.baseSpeed * 0.3; // 70% mais lento!
+        
+        // Aplica confusão por 3 segundos (vira devagar)
+        this.isConfused = true;
+        this.confusionTimer = 3.0;
+        
+        // Efeito visual azul de gelo/lentidão
+        this.flashEffect(0x00aaff);
+        
+        console.log('Saruman foi atingido por bola de fogo! LENTO e CONFUSO!');
+        
+        // Efeito visual de confusão
+        if (this.game) {
+            this.game.playEffect('vfx_hit', this.model.position.clone().add(new THREE.Vector3(0, 3, 0)), 2.0);
+        }
+    }
+    
+    // NOVO: Atualiza os debuffs
+    updateDebuffs(deltaTime) {
+        // Atualiza lentidão
+        if (this.isSlowed) {
+            this.slowTimer -= deltaTime;
+            if (this.slowTimer <= 0) {
+                this.isSlowed = false;
+                this.speed = this.baseSpeed;
+                console.log('Saruman recuperou velocidade normal');
+            }
+        }
+        
+        // Atualiza confusão
+        if (this.isConfused) {
+            this.confusionTimer -= deltaTime;
+            if (this.confusionTimer <= 0) {
+                this.isConfused = false;
+                console.log('Saruman não está mais confuso');
+            }
+        }
+    }
+    
     die() {
         this.isDead = true;
         this.isInvisible = false;
@@ -720,6 +883,11 @@ export default class Saruman {
         
         console.log('=== SARUMAN FOI DERROTADO! ===');
         
+        // Esconde barra de HP do boss
+        if (this.game) {
+            this.game.showBossHealthBar(false);
+        }
+        
         // Efeitos épicos de morte
         if (this.game) {
             for (let i = 0; i < 8; i++) {
@@ -732,6 +900,21 @@ export default class Saruman {
                         )), 3.0);
                     }
                 }, i * 250);
+            }
+            
+            // Mostra mensagem de vitória
+            if (this.game.menuSystem) {
+                this.game.menuSystem.showVictoryMessage();
+            } else {
+                // Fallback
+                const victoryMsg = document.getElementById('victory-message');
+                if (victoryMsg) victoryMsg.style.display = 'flex';
+            }
+            
+            // Volta música ambiente
+            if (this.game.audioManager) {
+                this.game.isInBossRoom = false;
+                this.game.audioManager.playMusic('ambient');
             }
         }
         

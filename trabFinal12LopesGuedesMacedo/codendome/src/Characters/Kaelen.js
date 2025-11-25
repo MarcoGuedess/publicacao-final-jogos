@@ -361,12 +361,22 @@ export default class Kaelen {
                 const pos = this.model.position.clone().add(new THREE.Vector3(0, 0.5, 0));
                 this.game.playEffect('vfx_slash', pos, 2.5, -this.model.rotation.y);
                 
+                // Dano em inimigos normais
                 this.game.enemies.forEach(e => {
                     if(!e.isDead && e.model && e.model.position.distanceTo(this.model.position) < 4.0) {
                         e.takeDamage(15);
                         this.game.playEffect('vfx_hit', e.model.position.clone().add(new THREE.Vector3(0, 1, 0)), 2.0);
                     }
                 });
+                
+                // Dano no BOSS SARUMAN
+                if (this.game.sarumanBoss && !this.game.sarumanBoss.isDead && this.game.sarumanBoss.model) {
+                    if (this.game.sarumanBoss.model.position.distanceTo(this.model.position) < 5.0) {
+                        this.game.sarumanBoss.takeDamage(8);
+                        this.game.playEffect('vfx_hit', this.game.sarumanBoss.model.position.clone().add(new THREE.Vector3(0, 2, 0)), 2.5);
+                        console.log('Skill1 acertou Saruman!');
+                    }
+                }
             }
         }
         else if (this.skill1Phase === 'attack' && this.skill1Timer > 0.4) {
@@ -491,7 +501,17 @@ export default class Kaelen {
         
         const death = this.animGeneral.animations.find(a => a.name.includes('Death_A'));
         if(death) this.playAnimation(death, true);
-        setTimeout(() => location.reload(), 2000);
+        
+        // Mostra menu de morte ao invés de recarregar
+        setTimeout(() => {
+            if (this.game && this.game.menuSystem) {
+                this.game.menuSystem.showDeathMenu();
+            } else {
+                // Fallback se não tiver menuSystem
+                const deathMenu = document.getElementById('death-menu');
+                if (deathMenu) deathMenu.style.display = 'flex';
+            }
+        }, 2000);
     }
 
     getBoundingBox() {

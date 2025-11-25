@@ -253,7 +253,8 @@ export default class EffectManager {
             canHeal,
             healAmount,
             enemies,
-            this // Passa referência para criar efeitos de cura
+            this, // Passa referência para criar efeitos de cura
+            this.game // Passa referência do game para acessar o boss
         );
         
         this.projectiles.push(fireball);
@@ -324,7 +325,7 @@ export default class EffectManager {
 
 // Classe separada para projétil de bola de fogo
 class Fireball {
-    constructor(scene, texture, origin, direction, speed, damage, owner, color, canHeal = false, healAmount = 0, allEnemies = null, effectManager = null) {
+    constructor(scene, texture, origin, direction, speed, damage, owner, color, canHeal = false, healAmount = 0, allEnemies = null, effectManager = null, game = null) {
         this.scene = scene;
         this.speed = speed;
         this.damage = damage;
@@ -339,6 +340,7 @@ class Fireball {
         this.healAmount = healAmount;
         this.allEnemies = allEnemies;
         this.effectManager = effectManager;
+        this.game = game; // Referência ao game para acessar o boss
         this.healedEnemies = new Set();
 
         // Visual da bola de fogo
@@ -425,6 +427,18 @@ class Fireball {
                 const dist = this.mesh.position.distanceTo(enemy.model.position);
                 if (dist < this.radius + 0.8) {
                     enemy.takeDamage(this.damage);
+                    return false;
+                }
+            }
+            
+            // Bola de fogo do player também atinge o BOSS SARUMAN
+            if (this.game && this.game.sarumanBoss && !this.game.sarumanBoss.isDead && this.game.sarumanBoss.model) {
+                const dist = this.mesh.position.distanceTo(this.game.sarumanBoss.model.position);
+                if (dist < this.radius + 2.5) { // Hitbox maior para o boss gigante
+                    this.game.sarumanBoss.takeDamage(this.damage);
+                    // NOVO: Aplica lentidão e confusão no boss!
+                    this.game.sarumanBoss.applyFireballDebuff();
+                    console.log('Fireball acertou Saruman! Boss está LENTO e CONFUSO!');
                     return false;
                 }
             }
